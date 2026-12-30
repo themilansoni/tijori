@@ -582,6 +582,37 @@ export function calculateSustainableMonthlyWithdrawal(params: {
   return Math.floor(lo);
 }
 
+/**
+ * Smallest average yearly return (%) at which `corpus` pays `monthlyExpenses` (rising with inflation)
+ * for `years` years. Binary search — runway length only grows as the return rises. Returns 0 if it
+ * already lasts with no return at all, or null if even 40% a year wouldn't be enough.
+ */
+export function calculateRequiredReturnPercent(params: {
+  corpus: number;
+  monthlyExpenses: number;
+  inflationPercent: number;
+  years: number;
+}): number | null {
+  const { corpus, monthlyExpenses, inflationPercent, years } = params;
+  if (monthlyExpenses <= 0) return 0;
+  if (corpus <= 0) return null;
+
+  const lasts = (r: number) =>
+    calculateRunwayMonths({ corpus, monthlyExpenses, expectedReturnPercent: r, inflationPercent, maxYears: years }) == null;
+
+  if (lasts(0)) return 0;
+  if (!lasts(40)) return null;
+
+  let lo = 0;
+  let hi = 40;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (lasts(mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
 /** EMIs left to pay, or null when the loan has no fixed tenure to count against. */
 export function calculateLoanPendingEmis(loan: Loan): number | null {
   if (loan.tenure_months == null) return null;

@@ -21,11 +21,15 @@ import {
   calculateSafeMonthlyWithdrawal,
   calculateRunwayMonths,
   calculateSustainableMonthlyWithdrawal,
+  calculateRequiredReturnPercent,
+  calculatePortfolioAllocation,
   accountBalance,
   isCashAccount,
   fmtCurrency,
 } from "@/lib/calculations";
+import { getAssetCategoryLabel } from "@/lib/types";
 import type { Account, FireProfile, InvestmentHolding, Loan, Transaction } from "@/lib/types";
+import { AllocationCard, type AllocationRow } from "@/components/fire/allocation-card";
 
 type CorpusMode = "investments" | "netWorth";
 
@@ -107,6 +111,17 @@ export default function FirePage() {
   const loanOutstanding = calculateLoanTotals(loans).totalOutstanding;
   const lumpSum = scenario?.lumpSum ?? 0;
   const currentCorpus = grossCorpus - loanOutstanding + lumpSum;
+
+  // Spread of the money tracked in the app: holdings grouped like the Investments page, plus cash
+  // and the lump sum, which has no asset type of its own.
+  const allocationByLabel = new Map<string, number>();
+  for (const a of calculatePortfolioAllocation(activeHoldings)) {
+    const label = getAssetCategoryLabel(a.assetType);
+    allocationByLabel.set(label, (allocationByLabel.get(label) ?? 0) + a.value);
+  }
+  if (cashBalance > 0) allocationByLabel.set("Cash & bank", cashBalance);
+  if (lumpSum > 0) allocationByLabel.set("Lump sum (not allocated)", lumpSum);
+  const allocationRows: AllocationRow[] = Array.from(allocationByLabel, ([label, value]) => ({ label, value }));
 
   const dirty =
     profile != null &&
@@ -205,7 +220,7 @@ export default function FirePage() {
             {(loanOutstanding > 0 || lumpSum > 0) && ` = ${fmtCurrency(currentCorpus)} corpus used below.`}
           </p>
 
-          <FireResults scenario={scenario} currentCorpus={currentCorpus} />
+          <FireResults scenario={scenario} currentCorpus={currentCorpus} allocationRows={allocationRows} />
 
           <div className="mt-6 rounded-xl border border-border bg-surface p-4">
             <div className="mb-4 flex items-center justify-between">
@@ -314,7 +329,15 @@ export default function FirePage() {
   );
 }
 
-function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentCorpus: number }) {
+function FireResults({
+  scenario,
+  currentCorpus,
+  allocationRows,
+}: {
+  scenario: Scenario;
+  currentCorpus: number;
+  allocationRows: AllocationRow[];
+}) {
   const [requiredInput, setRequiredInput] = useState<number | null>(null);
   // Typing "8" on the way to "85" shouldn't break anything, so never plan for an age at/before today.
   const expiryAge = Math.max(scenario.expiryAge, scenario.currentAge + 1);
@@ -365,6 +388,12 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
   const runwayRemMonths = runwayMonths != null ? runwayMonths % 12 : null;
   const lifetimeButSimulationDisagrees = corpusIsSufficient && runwayMonths != null;
   const runOutAge = runwayMonths != null ? scenario.currentAge + Math.floor(runwayMonths / 12) : null;
+  const requiredReturn = calculateRequiredReturnPercent({
+    corpus: currentCorpus,
+    monthlyExpenses: requiredMonthly,
+    inflationPercent: scenario.inflation,
+    years: lifeYears,
+  });
 
   // Zoom the chart to the years that actually matter — a few past FI (or past your target age,
   // whichever is later) — instead of always running the full 60-year horizon, which buries the
@@ -487,6 +516,15 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
           <FireChart data={chartPoints} fireAge={fireAge} />
         </div>
       </div>
+
+      <AllocationCard
+        rows={allocationRows}
+        requiredReturn={requiredReturn}
+        assumedReturn={scenario.expectedReturn}
+        inflation={scenario.inflation}
+        monthlyExpenses={requiredMonthly}
+        expiryAge={expiryAge}
+      />
     </div>
   );
 }
