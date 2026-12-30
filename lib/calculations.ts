@@ -555,6 +555,33 @@ export function calculateRunwayMonths(params: {
   return null;
 }
 
+/**
+ * Largest starting monthly withdrawal (in today's money, rising with inflation each year) that
+ * `corpus` can pay for `years` years while earning the expected return. Binary search over
+ * calculateRunwayMonths, which is monotonic in the withdrawal amount.
+ */
+export function calculateSustainableMonthlyWithdrawal(params: {
+  corpus: number;
+  expectedReturnPercent: number;
+  inflationPercent: number;
+  years: number;
+}): number {
+  const { corpus, expectedReturnPercent, inflationPercent, years } = params;
+  if (corpus <= 0 || years <= 0) return 0;
+
+  const lastsLongEnough = (monthly: number) =>
+    calculateRunwayMonths({ corpus, monthlyExpenses: monthly, expectedReturnPercent, inflationPercent, maxYears: years }) == null;
+
+  let lo = 0;
+  let hi = corpus;
+  for (let i = 0; i < 50; i++) {
+    const mid = (lo + hi) / 2;
+    if (lastsLongEnough(mid)) lo = mid;
+    else hi = mid;
+  }
+  return Math.floor(lo);
+}
+
 /** EMIs left to pay, or null when the loan has no fixed tenure to count against. */
 export function calculateLoanPendingEmis(loan: Loan): number | null {
   if (loan.tenure_months == null) return null;

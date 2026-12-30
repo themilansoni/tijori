@@ -20,6 +20,7 @@ import {
   projectFire,
   calculateSafeMonthlyWithdrawal,
   calculateRunwayMonths,
+  calculateSustainableMonthlyWithdrawal,
   accountBalance,
   isCashAccount,
   fmtCurrency,
@@ -295,6 +296,7 @@ export default function FirePage() {
 }
 
 function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentCorpus: number }) {
+  const [planUntilAge, setPlanUntilAge] = useState(85);
   const fireNumberToday = calculateFireNumber(scenario.monthlyExpenses * 12, scenario.swr);
   const progressPercent =
     fireNumberToday > 0 ? Math.max(0, Math.min(100, (currentCorpus / fireNumberToday) * 100)) : 0;
@@ -311,16 +313,28 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
 
   const yearsToFire = fireAge != null ? fireAge - scenario.currentAge : null;
 
-  const safeMonthly = calculateSafeMonthlyWithdrawal(currentCorpus, scenario.swr);
-  const expensesCoveredPercent = scenario.monthlyExpenses > 0 ? (safeMonthly / scenario.monthlyExpenses) * 100 : 0;
+  // Option 1 — your required amount: how long does the corpus last paying your monthly expenses?
   const runwayMonths = calculateRunwayMonths({
     corpus: currentCorpus,
-    monthlyExpenses: safeMonthly,
+    monthlyExpenses: scenario.monthlyExpenses,
     expectedReturnPercent: scenario.expectedReturn,
     inflationPercent: scenario.inflation,
   });
   const runwayYears = runwayMonths != null ? Math.floor(runwayMonths / 12) : null;
   const runwayRemMonths = runwayMonths != null ? runwayMonths % 12 : null;
+
+  // Option 2 — your corpus: the most you can withdraw monthly so it lasts until the chosen age,
+  // using your own return and inflation. The flat withdrawal-rate figure is kept as a comparison.
+  const untilAge = Math.max(planUntilAge, scenario.currentAge + 1);
+  const sustainableMonthly = calculateSustainableMonthlyWithdrawal({
+    corpus: currentCorpus,
+    expectedReturnPercent: scenario.expectedReturn,
+    inflationPercent: scenario.inflation,
+    years: untilAge - scenario.currentAge,
+  });
+  const ruleOfThumbMonthly = calculateSafeMonthlyWithdrawal(currentCorpus, scenario.swr);
+  const sustainableCoversPercent =
+    scenario.monthlyExpenses > 0 ? (sustainableMonthly / scenario.monthlyExpenses) * 100 : 0;
 
   // Zoom the chart to the years that actually matter — a few past FI (or past your target age,
   // whichever is later) — instead of always running the full 60-year horizon, which buries the
@@ -358,24 +372,13 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
           <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">
-            Safe to withdraw now
-          </div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight text-accent">
-            {fmtCurrency(safeMonthly)}
-            <span className="text-[13px] font-medium text-muted"> / month</span>
+            Option 1 · Your required amount
           </div>
           <div className="mt-1 text-[12.5px] text-muted">
-            {fmtCurrency(safeMonthly * 12)} a year — {scenario.swr.toFixed(1)}% of your {fmtCurrency(currentCorpus)} corpus.
-            {scenario.monthlyExpenses > 0 &&
-              ` That covers ${Math.min(expensesCoveredPercent, 999).toFixed(0)}% of your ${fmtCurrency(scenario.monthlyExpenses)} monthly expenses.`}
-          </div>
-        </div>
-        <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
-          <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">
-            How long this withdrawal lasts
+            If you retire today and spend {fmtCurrency(scenario.monthlyExpenses)}/month, how long does your corpus last?
           </div>
           <div
-            className={`mt-2 text-2xl font-semibold tracking-tight ${
+            className={`mt-3 text-2xl font-semibold tracking-tight ${
               runwayMonths == null ? "text-success" : runwayMonths < 12 * 10 ? "text-danger" : "text-foreground"
             }`}
           >
@@ -385,8 +388,38 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
           </div>
           <div className="mt-1 text-[12.5px] text-muted">
             {runwayMonths == null
-              ? `Withdrawing ${fmtCurrency(safeMonthly)}/month, your corpus is still growing after 100 years.`
-              : `Withdrawing ${fmtCurrency(safeMonthly)}/month from your ${fmtCurrency(currentCorpus)} corpus (the withdrawal amount at left, rising ${scenario.inflation}% a year) with no new savings, while the rest earns ${scenario.expectedReturn}%.`}
+              ? `Your ${fmtCurrency(currentCorpus)} corpus is still growing after 100 years.`
+              : `That takes you to age ${scenario.currentAge + (runwayYears ?? 0)}.`}{" "}
+            Expenses rise {scenario.inflation}% a year, no new savings, the rest earns {scenario.expectedReturn}%.
+          </div>
+        </div>
+        <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
+          <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">
+            Option 2 · Safe amount from your corpus
+          </div>
+          <div className="mt-1 text-[12.5px] text-muted">
+            The most you can withdraw each month from {fmtCurrency(currentCorpus)} so it lasts until age {untilAge}.
+          </div>
+          <div className="mt-3 text-2xl font-semibold tracking-tight text-accent">
+            {fmtCurrency(sustainableMonthly)}
+            <span className="text-[13px] font-medium text-muted"> / month</span>
+          </div>
+          <div className="mt-1 text-[12.5px] text-muted">
+            {scenario.monthlyExpenses > 0 &&
+              `Covers ${Math.min(sustainableCoversPercent, 999).toFixed(0)}% of your ${fmtCurrency(scenario.monthlyExpenses)} expenses. `}
+            Rises {scenario.inflation}% a year. The flat {scenario.swr.toFixed(1)}% rule would say{" "}
+            {fmtCurrency(ruleOfThumbMonthly)} — {ruleOfThumbMonthly > sustainableMonthly ? "more than your own numbers can sustain" : "within what your numbers sustain"}.
+          </div>
+          <div className="mt-3">
+            <SliderField
+              label="Make it last until age"
+              value={untilAge}
+              min={scenario.currentAge + 1}
+              max={100}
+              step={1}
+              format={(v) => `${v}`}
+              onChange={setPlanUntilAge}
+            />
           </div>
         </div>
       </div>
