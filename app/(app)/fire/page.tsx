@@ -36,6 +36,7 @@ type Scenario = {
   expectedReturn: number;
   inflation: number;
   swr: number;
+  lumpSum: number;
 };
 
 function scenarioFromProfile(p: FireProfile): Scenario {
@@ -47,6 +48,7 @@ function scenarioFromProfile(p: FireProfile): Scenario {
     expectedReturn: p.expected_return_percent,
     inflation: p.inflation_percent,
     swr: p.safe_withdrawal_percent,
+    lumpSum: p.lump_sum ?? 0,
   };
 }
 
@@ -100,7 +102,8 @@ export default function FirePage() {
   const netWorthCorpus = investmentsCorpus + cashBalance;
   const grossCorpus = corpusMode === "netWorth" ? netWorthCorpus : investmentsCorpus;
   const loanOutstanding = calculateLoanTotals(loans).totalOutstanding;
-  const currentCorpus = grossCorpus - loanOutstanding;
+  const lumpSum = scenario?.lumpSum ?? 0;
+  const currentCorpus = grossCorpus - loanOutstanding + lumpSum;
 
   const dirty =
     profile != null &&
@@ -111,7 +114,8 @@ export default function FirePage() {
       scenario.monthlyInvestment !== profile.monthly_investment ||
       scenario.expectedReturn !== profile.expected_return_percent ||
       scenario.inflation !== profile.inflation_percent ||
-      scenario.swr !== profile.safe_withdrawal_percent);
+      scenario.swr !== profile.safe_withdrawal_percent ||
+      scenario.lumpSum !== (profile.lump_sum ?? 0));
 
   function updateScenario(patch: Partial<Scenario>) {
     setScenario((s) => (s ? { ...s, ...patch } : s));
@@ -132,6 +136,7 @@ export default function FirePage() {
     formData.set("expected_return_percent", String(scenario.expectedReturn));
     formData.set("inflation_percent", String(scenario.inflation));
     formData.set("safe_withdrawal_percent", String(scenario.swr));
+    formData.set("lump_sum", String(scenario.lumpSum));
     await saveFireProfile(formData);
     await load();
     setSaving(false);
@@ -189,7 +194,9 @@ export default function FirePage() {
             {corpusMode === "netWorth"
               ? `Using investments + your cash/bank balance: ${fmtCurrency(netWorthCorpus)}.`
               : `Using investments only (today's default): ${fmtCurrency(investmentsCorpus)}.`}
-            {loanOutstanding > 0 && ` Minus ${fmtCurrency(loanOutstanding)} in outstanding loans = ${fmtCurrency(currentCorpus)} net.`}
+            {loanOutstanding > 0 && ` Minus ${fmtCurrency(loanOutstanding)} in outstanding loans.`}
+            {lumpSum > 0 && ` Plus your ${fmtCurrency(lumpSum)} lump sum.`}
+            {(loanOutstanding > 0 || lumpSum > 0) && ` = ${fmtCurrency(currentCorpus)} corpus used below.`}
           </p>
 
           <FireResults scenario={scenario} currentCorpus={currentCorpus} />
@@ -241,6 +248,17 @@ export default function FirePage() {
                 value={scenario.monthlyInvestment}
                 onChange={(v) => updateScenario({ monthlyInvestment: v })}
               />
+              <div>
+                <AmountField
+                  label="Lump sum (added to your corpus)"
+                  value={scenario.lumpSum}
+                  onChange={(v) => updateScenario({ lumpSum: v })}
+                />
+                <p className="mt-1.5 text-[11.5px] text-muted">
+                  Extra money not tracked in the app — an inheritance, bonus, property sale. It's added
+                  to your current corpus, so it counts toward FI age, safe withdrawal and how long it lasts.
+                </p>
+              </div>
               <SliderField
                 label="Expected annual return"
                 value={scenario.expectedReturn}

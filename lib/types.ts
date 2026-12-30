@@ -263,5 +263,7 @@ export type FireProfile = {
   expected_return_percent: number;
   inflation_percent: number;
   safe_withdrawal_percent: number;
+  /** One-off amount not tracked elsewhere in the app, added on top of the live corpus. Absent on older saved plans. */
+  lump_sum?: number;
   updated_at: string;
 };

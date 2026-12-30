@@ -45,6 +45,16 @@ export async function saveFireProfile(formData: FormData): Promise<ActionResult>
     return { error: "Enter a safe withdrawal rate." };
   }
 
+  // The "Edit plan" modal has no lump-sum field, so keep the saved value when it's not submitted.
+  let lump_sum: number;
+  if (formData.has("lump_sum")) {
+    lump_sum = Number(formData.get("lump_sum"));
+    if (!Number.isFinite(lump_sum) || lump_sum < 0) return { error: "Enter a valid lump sum." };
+  } else {
+    const existing = await getDoc(fireProfileRef(auth.uid));
+    lump_sum = existing.exists() ? (existing.data() as FireProfile).lump_sum ?? 0 : 0;
+  }
+
   const data: FireProfile = {
     current_age,
     retirement_age,
@@ -53,6 +63,7 @@ export async function saveFireProfile(formData: FormData): Promise<ActionResult>
     expected_return_percent,
     inflation_percent,
     safe_withdrawal_percent,
+    lump_sum,
     updated_at: new Date().toISOString(),
   };
 

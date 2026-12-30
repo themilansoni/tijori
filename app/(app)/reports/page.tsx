@@ -123,7 +123,7 @@ function ReportsContent() {
   const investmentsCorpus = calculateTotalPortfolioValue(holdings).currentValue;
   const cashBalance = accounts.filter(isCashAccount).reduce((sum, a) => sum + accountBalance(a, transactions), 0);
   const loanOutstanding = calculateLoanTotals(loans).totalOutstanding;
-  const currentCorpus = investmentsCorpus + cashBalance - loanOutstanding;
+  const currentCorpus = investmentsCorpus + cashBalance - loanOutstanding + (profile?.lump_sum ?? 0);
 
   const periodLabel =
     period === "today"
