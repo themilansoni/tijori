@@ -519,6 +519,42 @@ export function requiredMonthlyInvestment(params: {
   return Math.ceil(hi / 100) * 100;
 }
 
+/** Monthly amount a corpus can pay out at a given safe withdrawal rate (today's money). */
+export function calculateSafeMonthlyWithdrawal(corpus: number, swrPercent: number): number {
+  if (corpus <= 0 || swrPercent <= 0) return 0;
+  return (corpus * (swrPercent / 100)) / 12;
+}
+
+/**
+ * How long `corpus` lasts if you stop investing and live off it today: withdraw `monthlyExpenses`
+ * every month (rising with inflation once a year) while what's left keeps earning the expected
+ * return. Returns the months survived, or null if it's still not empty after `maxYears` — i.e.
+ * effectively sustainable indefinitely.
+ */
+export function calculateRunwayMonths(params: {
+  corpus: number;
+  monthlyExpenses: number;
+  expectedReturnPercent: number;
+  inflationPercent: number;
+  maxYears?: number;
+}): number | null {
+  const { monthlyExpenses, expectedReturnPercent, inflationPercent } = params;
+  const maxMonths = (params.maxYears ?? 100) * 12;
+  let corpus = params.corpus;
+  if (corpus <= 0) return 0;
+  if (monthlyExpenses <= 0) return null;
+
+  const monthlyRate = Math.pow(1 + expectedReturnPercent / 100, 1 / 12) - 1;
+  let expenses = monthlyExpenses;
+
+  for (let m = 1; m <= maxMonths; m++) {
+    corpus = corpus * (1 + monthlyRate) - expenses;
+    if (corpus <= 0) return m;
+    if (m % 12 === 0) expenses *= 1 + inflationPercent / 100;
+  }
+  return null;
+}
+
 /** EMIs left to pay, or null when the loan has no fixed tenure to count against. */
 export function calculateLoanPendingEmis(loan: Loan): number | null {
   if (loan.tenure_months == null) return null;

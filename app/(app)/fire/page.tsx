@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/ui/stat-card";
 import { SliderField } from "@/components/ui/slider-field";
+import { AmountField } from "@/components/ui/amount-field";
 import { FireProfileForm } from "@/components/forms/fire-profile-form";
 import { FireChart } from "@/components/charts/fire-chart";
 import {
@@ -17,6 +18,8 @@ import {
   calculateFireNumber,
   calculateLoanTotals,
   projectFire,
+  calculateSafeMonthlyWithdrawal,
+  calculateRunwayMonths,
   accountBalance,
   isCashAccount,
   fmtCurrency,
@@ -146,8 +149,8 @@ export default function FirePage() {
       </div>
       <p className="mt-2 text-muted">
         Financial Independence, Retire Early — projected from your current investments (including real
-        estate) and the contributions you're making today. Drag the sliders below to try different
-        scenarios live.
+        estate) and the contributions you're making today. Type your amounts and drag the sliders
+        below to try different scenarios live.
       </p>
 
       {!profile ? (
@@ -228,22 +231,14 @@ export default function FirePage() {
                 format={(v) => `${v}`}
                 onChange={(v) => updateScenario({ retirementAge: v })}
               />
-              <SliderField
+              <AmountField
                 label="Monthly expenses"
                 value={scenario.monthlyExpenses}
-                min={0}
-                max={500000}
-                step={1000}
-                format={fmtCurrency}
                 onChange={(v) => updateScenario({ monthlyExpenses: v })}
               />
-              <SliderField
+              <AmountField
                 label="Monthly investment"
                 value={scenario.monthlyInvestment}
-                min={0}
-                max={500000}
-                step={1000}
-                format={fmtCurrency}
                 onChange={(v) => updateScenario({ monthlyInvestment: v })}
               />
               <SliderField
@@ -298,6 +293,17 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
 
   const yearsToFire = fireAge != null ? fireAge - scenario.currentAge : null;
 
+  const safeMonthly = calculateSafeMonthlyWithdrawal(currentCorpus, scenario.swr);
+  const expensesCoveredPercent = scenario.monthlyExpenses > 0 ? (safeMonthly / scenario.monthlyExpenses) * 100 : 0;
+  const runwayMonths = calculateRunwayMonths({
+    corpus: currentCorpus,
+    monthlyExpenses: scenario.monthlyExpenses,
+    expectedReturnPercent: scenario.expectedReturn,
+    inflationPercent: scenario.inflation,
+  });
+  const runwayYears = runwayMonths != null ? Math.floor(runwayMonths / 12) : null;
+  const runwayRemMonths = runwayMonths != null ? runwayMonths % 12 : null;
+
   // Zoom the chart to the years that actually matter — a few past FI (or past your target age,
   // whichever is later) — instead of always running the full 60-year horizon, which buries the
   // crossover point in the first sliver of the chart under a long tail of compounding.
@@ -329,6 +335,42 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
           value={fireAge != null ? String(fireAge) : "60+ yrs"}
           sub={yearsToFire != null ? `${yearsToFire} year${yearsToFire === 1 ? "" : "s"} away` : "Beyond projection horizon"}
         />
+      </div>
+
+      <div className="mt-4 grid gap-3 md:grid-cols-2">
+        <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
+          <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">
+            Safe to withdraw now
+          </div>
+          <div className="mt-2 text-2xl font-semibold tracking-tight text-accent">
+            {fmtCurrency(safeMonthly)}
+            <span className="text-[13px] font-medium text-muted"> / month</span>
+          </div>
+          <div className="mt-1 text-[12.5px] text-muted">
+            {fmtCurrency(safeMonthly * 12)} a year — {scenario.swr.toFixed(1)}% of your {fmtCurrency(currentCorpus)} corpus.
+            {scenario.monthlyExpenses > 0 &&
+              ` That covers ${Math.min(expensesCoveredPercent, 999).toFixed(0)}% of your ${fmtCurrency(scenario.monthlyExpenses)} monthly expenses.`}
+          </div>
+        </div>
+        <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
+          <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">
+            How long it lasts if you retire today
+          </div>
+          <div
+            className={`mt-2 text-2xl font-semibold tracking-tight ${
+              runwayMonths == null ? "text-success" : runwayMonths < 12 * 10 ? "text-danger" : "text-foreground"
+            }`}
+          >
+            {runwayMonths == null
+              ? "Indefinitely"
+              : `${runwayYears} yr${runwayYears === 1 ? "" : "s"} ${runwayRemMonths} mo`}
+          </div>
+          <div className="mt-1 text-[12.5px] text-muted">
+            {runwayMonths == null
+              ? `Living on ${fmtCurrency(scenario.monthlyExpenses)}/month, your corpus is still growing after 100 years.`
+              : `Living on ${fmtCurrency(scenario.monthlyExpenses)}/month (rising ${scenario.inflation}% a year) with no new savings, while the rest earns ${scenario.expectedReturn}%.`}
+          </div>
+        </div>
       </div>
 
       <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-foreground/8">
