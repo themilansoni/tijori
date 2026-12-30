@@ -315,7 +315,7 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
   const expensesCoveredPercent = scenario.monthlyExpenses > 0 ? (safeMonthly / scenario.monthlyExpenses) * 100 : 0;
   const runwayMonths = calculateRunwayMonths({
     corpus: currentCorpus,
-    monthlyExpenses: scenario.monthlyExpenses,
+    monthlyExpenses: safeMonthly,
     expectedReturnPercent: scenario.expectedReturn,
     inflationPercent: scenario.inflation,
   });
@@ -372,7 +372,7 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
         </div>
         <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
           <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">
-            How long it lasts if you retire today
+            How long this withdrawal lasts
           </div>
           <div
             className={`mt-2 text-2xl font-semibold tracking-tight ${
@@ -385,8 +385,8 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
           </div>
           <div className="mt-1 text-[12.5px] text-muted">
             {runwayMonths == null
-              ? `Living on ${fmtCurrency(scenario.monthlyExpenses)}/month, your corpus is still growing after 100 years.`
-              : `Living on ${fmtCurrency(scenario.monthlyExpenses)}/month (rising ${scenario.inflation}% a year) with no new savings, while the rest earns ${scenario.expectedReturn}%.`}
+              ? `Withdrawing ${fmtCurrency(safeMonthly)}/month, your corpus is still growing after 100 years.`
+              : `Withdrawing ${fmtCurrency(safeMonthly)}/month from your ${fmtCurrency(currentCorpus)} corpus (the withdrawal amount at left, rising ${scenario.inflation}% a year) with no new savings, while the rest earns ${scenario.expectedReturn}%.`}
           </div>
         </div>
       </div>
