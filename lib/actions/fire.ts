@@ -45,14 +45,27 @@ export async function saveFireProfile(formData: FormData): Promise<ActionResult>
     return { error: "Enter a safe withdrawal rate." };
   }
 
-  // The "Edit plan" modal has no lump-sum field, so keep the saved value when it's not submitted.
+  // The "Edit plan" modal has no lump-sum or expire-age field, so keep the saved values when they're not submitted.
+  const existing = formData.has("lump_sum") && formData.has("expiry_age")
+    ? null
+    : ((await getDoc(fireProfileRef(auth.uid))).data() as FireProfile | undefined);
+
   let lump_sum: number;
   if (formData.has("lump_sum")) {
     lump_sum = Number(formData.get("lump_sum"));
     if (!Number.isFinite(lump_sum) || lump_sum < 0) return { error: "Enter a valid lump sum." };
   } else {
-    const existing = await getDoc(fireProfileRef(auth.uid));
-    lump_sum = existing.exists() ? (existing.data() as FireProfile).lump_sum ?? 0 : 0;
+    lump_sum = existing?.lump_sum ?? 0;
+  }
+
+  let expiry_age: number;
+  if (formData.has("expiry_age")) {
+    expiry_age = Number(formData.get("expiry_age"));
+    if (!Number.isFinite(expiry_age) || expiry_age <= current_age || expiry_age > 120) {
+      return { error: "Expire age must be greater than your current age (and at most 120)." };
+    }
+  } else {
+    expiry_age = Math.max(existing?.expiry_age ?? 85, current_age + 1);
   }
 
   const data: FireProfile = {
@@ -64,6 +77,7 @@ export async function saveFireProfile(formData: FormData): Promise<ActionResult>
     inflation_percent,
     safe_withdrawal_percent,
     lump_sum,
+    expiry_age,
     updated_at: new Date().toISOString(),
   };
 

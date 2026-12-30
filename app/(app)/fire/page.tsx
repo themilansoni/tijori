@@ -38,6 +38,7 @@ type Scenario = {
   inflation: number;
   swr: number;
   lumpSum: number;
+  expiryAge: number;
 };
 
 function scenarioFromProfile(p: FireProfile): Scenario {
@@ -50,6 +51,7 @@ function scenarioFromProfile(p: FireProfile): Scenario {
     inflation: p.inflation_percent,
     swr: p.safe_withdrawal_percent,
     lumpSum: p.lump_sum ?? 0,
+    expiryAge: p.expiry_age ?? 85,
   };
 }
 
@@ -116,7 +118,8 @@ export default function FirePage() {
       scenario.expectedReturn !== profile.expected_return_percent ||
       scenario.inflation !== profile.inflation_percent ||
       scenario.swr !== profile.safe_withdrawal_percent ||
-      scenario.lumpSum !== (profile.lump_sum ?? 0));
+      scenario.lumpSum !== (profile.lump_sum ?? 0) ||
+      scenario.expiryAge !== (profile.expiry_age ?? 85));
 
   function updateScenario(patch: Partial<Scenario>) {
     setScenario((s) => (s ? { ...s, ...patch } : s));
@@ -138,7 +141,9 @@ export default function FirePage() {
     formData.set("inflation_percent", String(scenario.inflation));
     formData.set("safe_withdrawal_percent", String(scenario.swr));
     formData.set("lump_sum", String(scenario.lumpSum));
-    await saveFireProfile(formData);
+    formData.set("expiry_age", String(scenario.expiryAge));
+    const result = await saveFireProfile(formData);
+    if ("error" in result) window.alert(result.error);
     await load();
     setSaving(false);
   }
@@ -260,6 +265,20 @@ export default function FirePage() {
                   to your current corpus, so it counts toward FI age, safe withdrawal and how long it lasts.
                 </p>
               </div>
+              <div>
+                <AmountField
+                  label="Expire age (make the money last until)"
+                  value={scenario.expiryAge}
+                  onChange={(v) => updateScenario({ expiryAge: v })}
+                  prefix=""
+                  maxDigits={3}
+                  format={(v) => `${v}`}
+                />
+                <p className="mt-1.5 text-[11.5px] text-muted">
+                  The age you want your money to last until. "Lifetime" and the safe-amount check in the
+                  cards below are measured against it.
+                </p>
+              </div>
               <SliderField
                 label="Expected annual return"
                 value={scenario.expectedReturn}
@@ -295,10 +314,11 @@ export default function FirePage() {
   );
 }
 
-const PLAN_UNTIL_AGE = 85;
-
 function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentCorpus: number }) {
   const [requiredInput, setRequiredInput] = useState<number | null>(null);
+  // Typing "8" on the way to "85" shouldn't break anything, so never plan for an age at/before today.
+  const expiryAge = Math.max(scenario.expiryAge, scenario.currentAge + 1);
+  const lifeYears = expiryAge - scenario.currentAge;
   const fireNumberToday = calculateFireNumber(scenario.monthlyExpenses * 12, scenario.swr);
   const progressPercent =
     fireNumberToday > 0 ? Math.max(0, Math.min(100, (currentCorpus / fireNumberToday) * 100)) : 0;
@@ -322,12 +342,13 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
     corpus: currentCorpus,
     expectedReturnPercent: scenario.expectedReturn,
     inflationPercent: scenario.inflation,
-    years: Math.max(PLAN_UNTIL_AGE - scenario.currentAge, 1),
+    years: lifeYears,
   });
   const withdrawIsAggressive = withdrawMonthly > strictMonthly + 1;
 
-  // Answer 2 — how long will it last at the amount you need. Enough corpus for that amount at your
-  // withdrawal rate (same test as FIRE number / progress) means "lifetime"; otherwise simulate.
+  // Answer 2 — how long will it last at the amount you need. It's "Lifetime" when the money
+  // reaches your expire age in the month-by-month simulation, or when the corpus covers that amount
+  // at your withdrawal rate (same test as FIRE number / progress). Otherwise show the time it lasts.
   const requiredMonthly = requiredInput ?? scenario.monthlyExpenses;
   const neededCorpus = calculateFireNumber(requiredMonthly * 12, scenario.swr);
   const corpusIsSufficient = currentCorpus >= neededCorpus;
@@ -336,11 +357,14 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
     monthlyExpenses: requiredMonthly,
     expectedReturnPercent: scenario.expectedReturn,
     inflationPercent: scenario.inflation,
+    maxYears: lifeYears,
   });
+  const lastsToExpiry = runwayMonths == null;
+  const isLifetime = corpusIsSufficient || lastsToExpiry;
   const runwayYears = runwayMonths != null ? Math.floor(runwayMonths / 12) : null;
   const runwayRemMonths = runwayMonths != null ? runwayMonths % 12 : null;
-  const lifetimeButSimulationDisagrees =
-    corpusIsSufficient && runwayMonths != null && scenario.currentAge + runwayMonths / 12 < PLAN_UNTIL_AGE;
+  const lifetimeButSimulationDisagrees = corpusIsSufficient && runwayMonths != null;
+  const runOutAge = runwayMonths != null ? scenario.currentAge + Math.floor(runwayMonths / 12) : null;
 
   // Zoom the chart to the years that actually matter — a few past FI (or past your target age,
   // whichever is later) — instead of always running the full 60-year horizon, which buries the
@@ -392,13 +416,15 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
             {scenario.monthlyExpenses > 0 &&
               ` Covers ${Math.min((withdrawMonthly / scenario.monthlyExpenses) * 100, 999).toFixed(0)}% of your ${fmtCurrency(scenario.monthlyExpenses)} monthly expenses.`}
           </div>
-          {withdrawIsAggressive && (
-            <div className="mt-2 rounded-md bg-danger/10 px-2.5 py-2 text-[12px] text-danger">
-              Caution: at {scenario.expectedReturn}% return and {scenario.inflation}% inflation, only{" "}
-              {fmtCurrency(strictMonthly)}/month would last until age {PLAN_UNTIL_AGE}. Your withdrawal
-              rate is higher than your return after inflation.
-            </div>
-          )}
+          <div
+            className={`mt-2 rounded-md px-2.5 py-2 text-[12px] ${
+              withdrawIsAggressive ? "bg-danger/10 text-danger" : "bg-success/10 text-success"
+            }`}
+          >
+            {withdrawIsAggressive
+              ? `Caution: at ${scenario.expectedReturn}% return and ${scenario.inflation}% inflation, only ${fmtCurrency(strictMonthly)}/month would last until your expire age ${expiryAge}. Your withdrawal rate is higher than your return after inflation.`
+              : `This amount also lasts until your expire age ${expiryAge} at ${scenario.expectedReturn}% return and ${scenario.inflation}% inflation.`}
+          </div>
         </div>
         <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
           <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">
@@ -413,24 +439,23 @@ function FireResults({ scenario, currentCorpus }: { scenario: Scenario; currentC
           </div>
           <div
             className={`mt-3 text-2xl font-semibold tracking-tight ${
-              corpusIsSufficient ? "text-success" : runwayMonths != null && runwayMonths < 12 * 10 ? "text-danger" : "text-foreground"
+              isLifetime ? "text-success" : "text-danger"
             }`}
           >
-            {corpusIsSufficient
-              ? "Lifetime"
-              : runwayMonths == null
-              ? "Lifetime"
-              : `${runwayYears} yr${runwayYears === 1 ? "" : "s"} ${runwayRemMonths} mo`}
+            {isLifetime ? "Lifetime" : `${runwayYears} yr${runwayYears === 1 ? "" : "s"} ${runwayRemMonths} mo`}
           </div>
           <div className="mt-1 text-[12.5px] text-muted">
-            {corpusIsSufficient
+            {lastsToExpiry
+              ? `At ${fmtCurrency(requiredMonthly)}/month your money lasts past your expire age ${expiryAge}.`
+              : corpusIsSufficient
               ? `Your corpus covers the ${fmtCurrency(neededCorpus)} needed for ${fmtCurrency(requiredMonthly)}/month at a ${scenario.swr.toFixed(1)}% withdrawal rate.`
-              : `You'd need ${fmtCurrency(neededCorpus)} for ${fmtCurrency(requiredMonthly)}/month — ${fmtCurrency(neededCorpus - currentCorpus)} more. Until then it lasts this long (to age ${scenario.currentAge + (runwayYears ?? 0)}).`}
+              : `Runs out at age ${runOutAge}, ${expiryAge - (runOutAge ?? expiryAge)} years before your expire age ${expiryAge}. For lifetime you'd need ${fmtCurrency(neededCorpus)} — ${fmtCurrency(neededCorpus - currentCorpus)} more.`}
           </div>
-          {lifetimeButSimulationDisagrees && runwayMonths != null && (
+          {lifetimeButSimulationDisagrees && (
             <div className="mt-2 rounded-md bg-danger/10 px-2.5 py-2 text-[12px] text-danger">
               Caution: at {scenario.expectedReturn}% return and {scenario.inflation}% inflation, this amount
-              would actually run out in {runwayYears} yrs {runwayRemMonths} mo. Treat "Lifetime" as optimistic.
+              would actually run out in {runwayYears} yrs {runwayRemMonths} mo (age {runOutAge}), before your
+              expire age {expiryAge}. Treat "Lifetime" as optimistic.
             </div>
           )}
         </div>

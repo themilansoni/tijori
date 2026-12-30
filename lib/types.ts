@@ -265,5 +265,7 @@ export type FireProfile = {
   safe_withdrawal_percent: number;
   /** One-off amount not tracked elsewhere in the app, added on top of the live corpus. Absent on older saved plans. */
   lump_sum?: number;
+  /** Age the money needs to last until (expected lifespan). Absent on older saved plans — treated as 85. */
+  expiry_age?: number;
   updated_at: string;
 };
