@@ -30,6 +30,7 @@ import {
 import { getAssetCategoryLabel } from "@/lib/types";
 import type { Account, FireProfile, InvestmentHolding, Loan, Transaction } from "@/lib/types";
 import { AllocationCard, type AllocationRow } from "@/components/fire/allocation-card";
+import { WhatIfCard } from "@/components/fire/what-if-card";
 
 type CorpusMode = "investments" | "netWorth";
 
@@ -516,6 +517,16 @@ function FireResults({
           <FireChart data={chartPoints} fireAge={fireAge} />
         </div>
       </div>
+
+      <WhatIfCard
+        currentCorpus={currentCorpus}
+        currentAge={scenario.currentAge}
+        defaultSpending={requiredMonthly}
+        defaultExpiryAge={expiryAge}
+        inflation={scenario.inflation}
+        assumedReturn={scenario.expectedReturn}
+        baselineRequiredReturn={requiredReturn}
+      />
 
       <AllocationCard
         rows={allocationRows}
