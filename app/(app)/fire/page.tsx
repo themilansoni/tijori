@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { StatCard } from "@/components/ui/stat-card";
 import { SliderField } from "@/components/ui/slider-field";
 import { AmountField } from "@/components/ui/amount-field";
+import { PercentField } from "@/components/ui/percent-field";
 import { FireProfileForm } from "@/components/forms/fire-profile-form";
 import { FireChart } from "@/components/charts/fire-chart";
 import {
@@ -215,20 +216,26 @@ export default function FirePage() {
             </p>
           )}
 
-          <FireResults scenario={scenario} currentCorpus={currentCorpus} allocationRows={allocationRows}>
+          <FireResults
+            scenario={scenario}
+            currentCorpus={currentCorpus}
+            allocationRows={allocationRows}
+            onReturnChange={(v) => updateScenario({ expectedReturn: v })}
+          >
 
+          {dirty && (
+            <div className="mt-3 flex items-center justify-end gap-3">
+              <span className="mr-auto text-[12.5px] text-muted">Unsaved changes</span>
+              <button type="button" onClick={handleReset} className="text-[12.5px] text-muted transition hover:text-foreground">
+                Reset
+              </button>
+              <Button size="sm" onClick={handleSaveScenario} disabled={saving}>
+                {saving ? "Saving…" : "Save as my plan"}
+              </Button>
+            </div>
+          )}
           <Section title="Change my numbers">
           <div className="rounded-xl border border-border bg-surface p-4">
-            {dirty && (
-              <div className="mb-4 flex items-center justify-end gap-3">
-                <button type="button" onClick={handleReset} className="text-[12.5px] text-muted transition hover:text-foreground">
-                  Reset
-                </button>
-                <Button size="sm" onClick={handleSaveScenario} disabled={saving}>
-                  {saving ? "Saving…" : "Save as my plan"}
-                </Button>
-              </div>
-            )}
             <div className="grid gap-5 sm:grid-cols-2">
               <SliderField
                 label="Current age"
@@ -325,8 +332,10 @@ function FireResults({
   currentCorpus,
   allocationRows,
   children,
+  onReturnChange,
 }: {
   children: React.ReactNode;
+  onReturnChange: (value: number) => void;
   scenario: Scenario;
   currentCorpus: number;
   allocationRows: AllocationRow[];
@@ -381,6 +390,10 @@ function FireResults({
   const runwayRemMonths = runwayMonths != null ? runwayMonths % 12 : null;
   const lifetimeButSimulationDisagrees = corpusIsSufficient && runwayMonths != null;
   const runOutAge = runwayMonths != null ? scenario.currentAge + Math.floor(runwayMonths / 12) : null;
+  const monthlyEarning = Math.max(0, currentCorpus) * (Math.pow(1 + scenario.expectedReturn / 100, 1 / 12) - 1);
+  const monthlyRealEarning =
+    Math.max(0, currentCorpus) *
+    (Math.pow((1 + scenario.expectedReturn / 100) / (1 + scenario.inflation / 100), 1 / 12) - 1);
   const requiredReturn = calculateRequiredReturnPercent({
     corpus: currentCorpus,
     monthlyExpenses: requiredMonthly,
@@ -425,9 +438,23 @@ function FireResults({
             <span className="text-[13px] font-medium text-muted"> / month</span>
           </div>
           <div className="mt-1 text-[12.5px] text-muted">At a {scenario.swr.toFixed(1)}% withdrawal rate</div>
+          {withdrawIsAggressive && (
+            <div className="mt-2 text-[12.5px] text-danger">
+              Only {fmtCurrency(strictMonthly)} a month would last till age {expiryAge}.
+            </div>
+          )}
         </div>
         <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
           <AmountField label="If I withdraw per month" value={requiredMonthly} onChange={setRequiredInput} />
+          <div className="mt-3">
+            <PercentField label="Expected return per year" value={scenario.expectedReturn} max={20} onChange={onReturnChange} />
+            <div className="mt-1.5 text-[12.5px] text-muted">
+              Your money earns about {fmtCurrency(monthlyEarning)} a month.
+              {monthlyRealEarning >= 0
+                ? ` After ${scenario.inflation}% inflation, only ${fmtCurrency(monthlyRealEarning)} of that is real growth.`
+                : ` That is less than ${scenario.inflation}% inflation takes away.`}
+            </div>
+          </div>
           <div className={`mt-3 text-2xl font-semibold tracking-tight ${isLifetime ? "text-success" : "text-danger"}`}>
             {isLifetime ? "Lasts: Lifetime" : `Lasts: ${runwayYears} yrs ${runwayRemMonths} mo`}
           </div>
@@ -439,13 +466,17 @@ function FireResults({
         </div>
       </div>
 
-      {(withdrawIsAggressive || lifetimeButSimulationDisagrees) && (
-        <div className="mt-3 rounded-lg bg-danger/10 px-3.5 py-2.5 text-[12.5px] text-danger">
-          Caution: at {scenario.expectedReturn}% return and {scenario.inflation}% inflation
-          {lifetimeButSimulationDisagrees && `, ${fmtCurrency(requiredMonthly)}/month runs out at age ${runOutAge}`}
-          . To last till age {expiryAge}, withdraw at most {fmtCurrency(strictMonthly)}/month.
-        </div>
-      )}
+      <div
+        role="status"
+        className={`mt-3 rounded-lg px-3.5 py-2.5 text-[12.5px] ${
+          lastsToExpiry ? "bg-success/10 text-success" : "bg-danger/10 text-danger"
+        }`}
+      >
+        {lastsToExpiry
+          ? `At ${scenario.expectedReturn}% return, ${fmtCurrency(requiredMonthly)}/month lasts till age ${expiryAge}.`
+          : `Warning: at ${scenario.expectedReturn}% return and ${scenario.inflation}% inflation, ${fmtCurrency(requiredMonthly)}/month runs out at age ${runOutAge}. To last till age ${expiryAge}, ` +
+            (requiredReturn != null ? `you need about ${requiredReturn.toFixed(1)}% return.` : "lower the amount.")}
+      </div>
 
       {children}
 
