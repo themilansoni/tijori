@@ -65,7 +65,7 @@ export default function AssistantPage() {
     const setReply = (reply: Message) => setMessages((m) => [...m.slice(0, -1), reply]);
 
     try {
-      chatRef.current ??= startFinanceChat(await buildFinanceSummary(user.uid));
+      chatRef.current ??= await startFinanceChat(await buildFinanceSummary(user.uid));
       const result = await chatRef.current.sendMessageStream(question);
       let answer = "";
       for await (const chunk of result.stream) {
