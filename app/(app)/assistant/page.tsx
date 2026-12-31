@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChatSession } from "firebase/ai";
+import { Capacitor } from "@capacitor/core";
 import { useAuth } from "@/lib/auth-context";
 import { buildFinanceSummary } from "@/lib/ai/finance-summary";
 import { isAiConfigured, startFinanceChat } from "@/lib/ai/chat";
@@ -80,6 +81,21 @@ export default function AssistantPage() {
   }
 
   if (consented === null) return null;
+
+  // Google's reCAPTCHA check, which the AI needs, only works on the website, not inside the Android app.
+  if (Capacitor.isNativePlatform()) {
+    return (
+      <div>
+        <h1 className="text-2xl font-bold">AI Assistant</h1>
+        <div className="mt-4 rounded-xl border border-border bg-surface p-5 text-[13.5px] text-muted">
+          The assistant works on the website only for now.{" "}
+          <a href="https://tijori-148e4.web.app/assistant" target="_blank" rel="noreferrer" className="font-medium text-accent">
+            Open it in your browser
+          </a>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div>

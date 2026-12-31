@@ -4,6 +4,15 @@ Tracks what changed in each Android APK build. `versionCode`/`versionName` live 
 [`android/app/build.gradle`](android/app/build.gradle) — bump both whenever a new APK is built:
 `versionCode` by 1, `versionName` by semver (patch for fixes, minor for features).
 
+## 2.1.0 (versionCode 9) — 2026-12-31
+
+- FIRE page: shorter layout; typed amounts, lump sum and expire age; "You can withdraw" and "how long
+  will it last" answers; "Die with zero" checkbox; what-if and allocation panels.
+- AI Assistant and animated globe (the assistant itself answers on the website only).
+- Removed automatic capture through notification access. "Paste SMS" still works.
+- Android backup of app data turned off.
+- Next.js 16.5.3 and dependency security fixes.
+
 ## 2.0.2 (versionCode 8) — 2026-09-29
 
 **New: Automatic capture, take two — via notification access instead of SMS reading.**
