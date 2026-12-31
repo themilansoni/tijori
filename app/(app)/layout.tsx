@@ -48,7 +48,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <NotificationCaptureEngine />
       <div className="flex min-h-screen flex-col bg-background text-foreground lg:flex-row">
         <aside className="hidden w-64 shrink-0 flex-col bg-nav-bg px-4 py-6 text-nav-foreground lg:sticky lg:top-0 lg:flex lg:h-screen lg:border-r lg:border-nav-border">
-          <div className="flex items-center gap-3 px-2">
+          <div className="flex items-center justify-center gap-3">
             <TijoriLogo height={22} />
             <AiGlobe />
           </div>
