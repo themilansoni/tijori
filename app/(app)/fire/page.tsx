@@ -174,11 +174,6 @@ export default function FirePage() {
           </Modal>
         )}
       </div>
-      <p className="mt-2 text-muted">
-        Financial Independence, Retire Early — projected from your current investments (including real
-        estate) and the contributions you're making today. Type your amounts and drag the sliders
-        below to try different scenarios live.
-      </p>
 
       {!profile ? (
         <div className="mt-6 max-w-md rounded-[var(--radius-lg)] border border-dashed border-border p-6">
@@ -192,7 +187,7 @@ export default function FirePage() {
         </div>
       ) : scenario ? (
         <>
-          <div className="mt-5 inline-flex rounded-[10px] border border-border bg-surface-2 p-1 text-[13px]">
+          <div className="mt-4 inline-flex rounded-[10px] border border-border bg-surface-2 p-1 text-[13px]">
             <button
               type="button"
               onClick={() => setCorpusMode("investments")}
@@ -209,38 +204,31 @@ export default function FirePage() {
                 corpusMode === "netWorth" ? "bg-accent text-accent-foreground" : "text-muted hover:text-foreground"
               }`}
             >
-              Fetch Net Worth (+ cash)
+              Investments + cash
             </button>
           </div>
-          <p className="mt-1.5 text-[12px] text-muted">
-            {corpusMode === "netWorth"
-              ? `Using investments + your cash/bank balance: ${fmtCurrency(netWorthCorpus)}.`
-              : `Using investments only (today's default): ${fmtCurrency(investmentsCorpus)}.`}
-            {loanOutstanding > 0 && ` Minus ${fmtCurrency(loanOutstanding)} in outstanding loans.`}
-            {lumpSum > 0 && ` Plus your ${fmtCurrency(lumpSum)} lump sum.`}
-            {(loanOutstanding > 0 || lumpSum > 0) && ` = ${fmtCurrency(currentCorpus)} corpus used below.`}
-          </p>
+          {(loanOutstanding > 0 || lumpSum > 0) && (
+            <p className="mt-1.5 text-[12px] text-muted">
+              {fmtCurrency(grossCorpus)}
+              {loanOutstanding > 0 && ` − ${fmtCurrency(loanOutstanding)} loans`}
+              {lumpSum > 0 && ` + ${fmtCurrency(lumpSum)} lump sum`}
+            </p>
+          )}
 
-          <FireResults scenario={scenario} currentCorpus={currentCorpus} allocationRows={allocationRows} />
+          <FireResults scenario={scenario} currentCorpus={currentCorpus} allocationRows={allocationRows}>
 
-          <div className="mt-6 rounded-xl border border-border bg-surface p-4">
-            <div className="mb-4 flex items-center justify-between">
-              <div className="text-sm font-semibold text-muted">Try a different scenario</div>
-              {dirty && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleReset}
-                    className="text-[12.5px] text-muted transition hover:text-foreground"
-                  >
-                    Reset
-                  </button>
-                  <Button size="sm" onClick={handleSaveScenario} disabled={saving}>
-                    {saving ? "Saving…" : "Save as my plan"}
-                  </Button>
-                </div>
-              )}
-            </div>
+          <Section title="Change my numbers">
+          <div className="rounded-xl border border-border bg-surface p-4">
+            {dirty && (
+              <div className="mb-4 flex items-center justify-end gap-3">
+                <button type="button" onClick={handleReset} className="text-[12.5px] text-muted transition hover:text-foreground">
+                  Reset
+                </button>
+                <Button size="sm" onClick={handleSaveScenario} disabled={saving}>
+                  {saving ? "Saving…" : "Save as my plan"}
+                </Button>
+              </div>
+            )}
             <div className="grid gap-5 sm:grid-cols-2">
               <SliderField
                 label="Current age"
@@ -270,31 +258,19 @@ export default function FirePage() {
                 value={scenario.monthlyInvestment}
                 onChange={(v) => updateScenario({ monthlyInvestment: v })}
               />
-              <div>
-                <AmountField
-                  label="Lump sum (added to your corpus)"
-                  value={scenario.lumpSum}
-                  onChange={(v) => updateScenario({ lumpSum: v })}
-                />
-                <p className="mt-1.5 text-[11.5px] text-muted">
-                  Extra money not tracked in the app — an inheritance, bonus, property sale. It's added
-                  to your current corpus, so it counts toward FI age, safe withdrawal and how long it lasts.
-                </p>
-              </div>
-              <div>
-                <AmountField
-                  label="Expire age (make the money last until)"
-                  value={scenario.expiryAge}
-                  onChange={(v) => updateScenario({ expiryAge: v })}
-                  prefix=""
-                  maxDigits={3}
-                  format={(v) => `${v}`}
-                />
-                <p className="mt-1.5 text-[11.5px] text-muted">
-                  The age you want your money to last until. "Lifetime" and the safe-amount check in the
-                  cards below are measured against it.
-                </p>
-              </div>
+              <AmountField
+                label="Lump sum (extra money)"
+                value={scenario.lumpSum}
+                onChange={(v) => updateScenario({ lumpSum: v })}
+              />
+              <AmountField
+                label="Expire age"
+                value={scenario.expiryAge}
+                onChange={(v) => updateScenario({ expiryAge: v })}
+                prefix=""
+                maxDigits={3}
+                format={(v) => `${v}`}
+              />
               <SliderField
                 label="Expected annual return"
                 value={scenario.expectedReturn}
@@ -324,9 +300,23 @@ export default function FirePage() {
               />
             </div>
           </div>
+          </Section>
+          </FireResults>
         </>
       ) : null}
     </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <details className="group mt-3">
+      <summary className="flex cursor-pointer list-none items-center justify-between rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-muted transition hover:text-foreground [&::-webkit-details-marker]:hidden">
+        {title}
+        <span className="text-lg leading-none transition group-open:rotate-45">+</span>
+      </summary>
+      <div className="[&>*]:mt-2">{children}</div>
+    </details>
   );
 }
 
@@ -334,7 +324,9 @@ function FireResults({
   scenario,
   currentCorpus,
   allocationRows,
+  children,
 }: {
+  children: React.ReactNode;
   scenario: Scenario;
   currentCorpus: number;
   allocationRows: AllocationRow[];
@@ -405,137 +397,89 @@ function FireResults({
 
   const vsTarget =
     fireAge == null
-      ? { text: `Won't reach FI within the projection horizon — target age ${scenario.retirementAge} is out of reach at this rate.`, tone: "danger" as const }
+      ? "Out of reach at this rate"
       : fireAge < scenario.retirementAge
-      ? { text: `${scenario.retirementAge - fireAge} year${scenario.retirementAge - fireAge === 1 ? "" : "s"} ahead of your target age ${scenario.retirementAge}`, tone: "success" as const }
+      ? `${scenario.retirementAge - fireAge} yrs ahead of target ${scenario.retirementAge}`
       : fireAge > scenario.retirementAge
-      ? { text: `${fireAge - scenario.retirementAge} year${fireAge - scenario.retirementAge === 1 ? "" : "s"} behind your target age ${scenario.retirementAge}`, tone: "danger" as const }
-      : { text: `Right on target for age ${scenario.retirementAge}`, tone: "success" as const };
+      ? `${fireAge - scenario.retirementAge} yrs behind target ${scenario.retirementAge}`
+      : `On target for ${scenario.retirementAge}`;
 
   return (
     <div>
-      <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard label="FIRE Number (today)" value={fmtCurrency(fireNumberToday)} />
+      <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 [&>*:last-child]:col-span-2 md:[&>*:last-child]:col-span-1">
         <StatCard
-          label="Current Corpus"
-          value={fmtCurrency(currentCorpus)}
-          tone={currentCorpus < 0 ? "danger" : "accent"}
+          label="FIRE Number"
+          value={fmtCurrency(fireNumberToday)}
+          sub={progressPercent >= 100 ? "Reached" : `${progressPercent.toFixed(0)}% reached`}
+          tone={progressPercent >= 100 ? "success" : "default"}
         />
-        <StatCard label="Progress" value={`${progressPercent.toFixed(1)}%`} tone={progressPercent >= 100 ? "success" : "default"} />
-        <StatCard
-          label={fireAge != null ? "Projected FI Age" : "Years to FI"}
-          value={fireAge != null ? String(fireAge) : "60+ yrs"}
-          sub={yearsToFire != null ? `${yearsToFire} year${yearsToFire === 1 ? "" : "s"} away` : "Beyond projection horizon"}
-        />
+        <StatCard label="Your Corpus" value={fmtCurrency(currentCorpus)} tone={currentCorpus < 0 ? "danger" : "accent"} />
+        <StatCard label="FI Age" value={fireAge != null ? String(fireAge) : "60+ yrs"} sub={vsTarget} />
       </div>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-2">
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
         <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
-          <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">
-            1 · How much can I withdraw?
-          </div>
-          <div className="mt-1 text-[12.5px] text-muted">
-            From your {fmtCurrency(currentCorpus)} corpus at a {scenario.swr.toFixed(1)}% withdrawal rate.
-          </div>
-          <div className="mt-3 text-2xl font-semibold tracking-tight text-accent">
+          <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">You can withdraw</div>
+          <div className="mt-2 text-3xl font-semibold tracking-tight text-accent">
             {fmtCurrency(withdrawMonthly)}
             <span className="text-[13px] font-medium text-muted"> / month</span>
           </div>
-          <div className="mt-1 text-[12.5px] text-muted">
-            {fmtCurrency(withdrawMonthly * 12)} a year.
-            {scenario.monthlyExpenses > 0 &&
-              ` Covers ${Math.min((withdrawMonthly / scenario.monthlyExpenses) * 100, 999).toFixed(0)}% of your ${fmtCurrency(scenario.monthlyExpenses)} monthly expenses.`}
-          </div>
-          <div
-            className={`mt-2 rounded-md px-2.5 py-2 text-[12px] ${
-              withdrawIsAggressive ? "bg-danger/10 text-danger" : "bg-success/10 text-success"
-            }`}
-          >
-            {withdrawIsAggressive
-              ? `Caution: at ${scenario.expectedReturn}% return and ${scenario.inflation}% inflation, only ${fmtCurrency(strictMonthly)}/month would last until your expire age ${expiryAge}. Your withdrawal rate is higher than your return after inflation.`
-              : `This amount also lasts until your expire age ${expiryAge} at ${scenario.expectedReturn}% return and ${scenario.inflation}% inflation.`}
-          </div>
+          <div className="mt-1 text-[12.5px] text-muted">At a {scenario.swr.toFixed(1)}% withdrawal rate</div>
         </div>
         <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
-          <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">
-            2 · How long will it last?
+          <AmountField label="If I withdraw per month" value={requiredMonthly} onChange={setRequiredInput} />
+          <div className={`mt-3 text-2xl font-semibold tracking-tight ${isLifetime ? "text-success" : "text-danger"}`}>
+            {isLifetime ? "Lasts: Lifetime" : `Lasts: ${runwayYears} yrs ${runwayRemMonths} mo`}
           </div>
-          <div className="mt-3">
-            <AmountField
-              label="Monthly amount I need to withdraw"
-              value={requiredMonthly}
-              onChange={setRequiredInput}
-            />
-          </div>
-          <div
-            className={`mt-3 text-2xl font-semibold tracking-tight ${
-              isLifetime ? "text-success" : "text-danger"
-            }`}
-          >
-            {isLifetime ? "Lifetime" : `${runwayYears} yr${runwayYears === 1 ? "" : "s"} ${runwayRemMonths} mo`}
-          </div>
-          <div className="mt-1 text-[12.5px] text-muted">
-            {lastsToExpiry
-              ? `At ${fmtCurrency(requiredMonthly)}/month your money lasts past your expire age ${expiryAge}.`
-              : corpusIsSufficient
-              ? `Your corpus covers the ${fmtCurrency(neededCorpus)} needed for ${fmtCurrency(requiredMonthly)}/month at a ${scenario.swr.toFixed(1)}% withdrawal rate.`
-              : `Runs out at age ${runOutAge}, ${expiryAge - (runOutAge ?? expiryAge)} years before your expire age ${expiryAge}. For lifetime you'd need ${fmtCurrency(neededCorpus)} — ${fmtCurrency(neededCorpus - currentCorpus)} more.`}
-          </div>
-          {lifetimeButSimulationDisagrees && (
-            <div className="mt-2 rounded-md bg-danger/10 px-2.5 py-2 text-[12px] text-danger">
-              Caution: at {scenario.expectedReturn}% return and {scenario.inflation}% inflation, this amount
-              would actually run out in {runwayYears} yrs {runwayRemMonths} mo (age {runOutAge}), before your
-              expire age {expiryAge}. Treat "Lifetime" as optimistic.
+          {!isLifetime && (
+            <div className="mt-1 text-[12.5px] text-muted">
+              Till age {runOutAge}. You need {fmtCurrency(neededCorpus - currentCorpus)} more.
             </div>
           )}
         </div>
       </div>
 
-      <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-foreground/8">
-        <div
-          className={`h-full rounded-full transition-[width] duration-300 ${progressPercent >= 100 ? "bg-success" : "bg-accent"}`}
-          style={{ width: `${progressPercent}%` }}
-        />
-      </div>
+      {(withdrawIsAggressive || lifetimeButSimulationDisagrees) && (
+        <div className="mt-3 rounded-lg bg-danger/10 px-3.5 py-2.5 text-[12.5px] text-danger">
+          Caution: at {scenario.expectedReturn}% return and {scenario.inflation}% inflation
+          {lifetimeButSimulationDisagrees && `, ${fmtCurrency(requiredMonthly)}/month runs out at age ${runOutAge}`}
+          . To last till age {expiryAge}, withdraw at most {fmtCurrency(strictMonthly)}/month.
+        </div>
+      )}
 
-      <div
-        className={`mt-3 rounded-lg px-3.5 py-2.5 text-[13px] font-medium ${
-          vsTarget.tone === "success" ? "bg-success/10 text-success" : "bg-danger/10 text-danger"
-        }`}
-      >
-        {vsTarget.text}
-      </div>
+      {children}
 
-      <div className="mt-6 rounded-xl border border-border bg-surface p-4">
-        <div className="text-sm font-semibold text-muted">Corpus vs. FIRE target</div>
-        <p className="mt-1 text-[12.5px] text-muted">
-          Green is your savings growing over time; the dashed purple line is how much you'd need
-          to retire at that age (it rises with inflation). Where green crosses above purple is
-          when you're financially independent.
-        </p>
-        <div className="mt-3">
+      <Section title="Chart">
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <p className="mb-3 text-[12.5px] text-muted">
+            Green is your savings, dashed purple is what you need. Where they cross, you're free.
+          </p>
           <FireChart data={chartPoints} fireAge={fireAge} />
         </div>
-      </div>
+      </Section>
 
-      <WhatIfCard
-        currentCorpus={currentCorpus}
-        currentAge={scenario.currentAge}
-        defaultSpending={requiredMonthly}
-        defaultExpiryAge={expiryAge}
-        inflation={scenario.inflation}
-        assumedReturn={scenario.expectedReturn}
-        baselineRequiredReturn={requiredReturn}
-      />
+      <Section title="What if…?">
+        <WhatIfCard
+          currentCorpus={currentCorpus}
+          currentAge={scenario.currentAge}
+          defaultSpending={requiredMonthly}
+          defaultExpiryAge={expiryAge}
+          inflation={scenario.inflation}
+          assumedReturn={scenario.expectedReturn}
+          baselineRequiredReturn={requiredReturn}
+        />
+      </Section>
 
-      <AllocationCard
-        rows={allocationRows}
-        requiredReturn={requiredReturn}
-        assumedReturn={scenario.expectedReturn}
-        inflation={scenario.inflation}
-        monthlyExpenses={requiredMonthly}
-        expiryAge={expiryAge}
-      />
+      <Section title="Return needed and where my money is">
+        <AllocationCard
+          rows={allocationRows}
+          requiredReturn={requiredReturn}
+          assumedReturn={scenario.expectedReturn}
+          inflation={scenario.inflation}
+          monthlyExpenses={requiredMonthly}
+          expiryAge={expiryAge}
+        />
+      </Section>
     </div>
   );
 }
