@@ -1,4 +1,4 @@
-import { LayoutGrid, ArrowDownRight, ArrowUpRight, Target, Wallet, TrendingUp, Landmark, Flame, FileBarChart, Settings } from "lucide-react";
+import { LayoutGrid, ArrowDownRight, ArrowUpRight, Target, Wallet, TrendingUp, Landmark, Flame, FileBarChart, Settings, Sparkles } from "lucide-react";
 
 export const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
@@ -10,5 +10,6 @@ export const NAV_ITEMS = [
   { href: "/loans", label: "Loans", icon: Landmark },
   { href: "/fire", label: "FIRE", icon: Flame },
   { href: "/reports", label: "Reports", icon: FileBarChart },
+  { href: "/assistant", label: "AI Assistant", icon: Sparkles },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
