@@ -6,6 +6,7 @@ import { TijoriLogo } from "@/components/ui/tijori-logo";
 import { MadeBy } from "@/components/ui/made-by";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SidebarNav } from "./sidebar-nav";
+import { AiGlobe } from "./ai-globe";
 
 export function MobileNav({
   userEmail,
@@ -37,6 +38,7 @@ export function MobileNav({
             <Menu size={22} strokeWidth={1.75} />
           </button>
           <TijoriLogo height={19} />
+          <AiGlobe size={28} />
         </div>
       </header>
 

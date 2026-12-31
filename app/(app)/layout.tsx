@@ -7,6 +7,7 @@ import { signOut } from "firebase/auth";
 import { auth } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/auth-context";
 import { TijoriLogo } from "@/components/ui/tijori-logo";
+import { AiGlobe } from "@/components/nav/ai-globe";
 import { MadeBy } from "@/components/ui/made-by";
 import { AppLockGate } from "@/components/app-lock/app-lock-gate";
 import { NotificationCaptureEngine } from "@/components/notification-capture/notification-capture-engine";
@@ -47,8 +48,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <NotificationCaptureEngine />
       <div className="flex min-h-screen flex-col bg-background text-foreground lg:flex-row">
         <aside className="hidden w-64 shrink-0 flex-col bg-nav-bg px-4 py-6 text-nav-foreground lg:sticky lg:top-0 lg:flex lg:h-screen lg:border-r lg:border-nav-border">
-          <div className="px-2">
+          <div className="flex items-center gap-3 px-2">
             <TijoriLogo height={22} />
+            <AiGlobe />
           </div>
 
           <div className="mt-8 flex-1">

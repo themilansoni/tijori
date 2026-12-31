@@ -146,3 +146,32 @@ option {
     animation: none;
   }
 }
+
+/* ---- AI globe beside the logo: meridians sweep across the sphere and a soft
+   glow breathes around it. An ellipse looks the same at scaleX 1 and -1, so
+   the loop has no visible jump. ---- */
+.ai-globe {
+  background: radial-gradient(circle at 32% 28%, #67e8f9 0%, #6366f1 48%, #312e81 100%);
+  animation: ai-globe-glow 2.8s ease-in-out infinite;
+}
+.ai-globe-meridian {
+  transform-origin: 16px 16px;
+  animation: ai-globe-spin 3s ease-in-out infinite;
+}
+@keyframes ai-globe-spin {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(-1); }
+}
+@keyframes ai-globe-glow {
+  0%, 100% { box-shadow: 0 0 4px 0 rgba(99, 102, 241, 0.45); }
+  50% { box-shadow: 0 0 14px 3px rgba(103, 232, 249, 0.5); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-globe,
+  .ai-globe-meridian {
+    animation: none;
+  }
+  .ai-globe-meridian:nth-of-type(2) { transform: scaleX(0.6); }
+  .ai-globe-meridian:nth-of-type(3) { transform: scaleX(0.15); }
+}
