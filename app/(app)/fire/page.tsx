@@ -332,6 +332,7 @@ function FireResults({
   allocationRows: AllocationRow[];
 }) {
   const [requiredInput, setRequiredInput] = useState<number | null>(null);
+  const [dieWithZero, setDieWithZero] = useState(false);
   // Typing "8" on the way to "85" shouldn't break anything, so never plan for an age at/before today.
   const expiryAge = Math.max(scenario.expiryAge, scenario.currentAge + 1);
   const lifeYears = expiryAge - scenario.currentAge;
@@ -421,10 +422,23 @@ function FireResults({
         <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
           <div className="text-[11.5px] font-medium uppercase tracking-[0.5px] text-muted">You can withdraw</div>
           <div className="mt-2 text-3xl font-semibold tracking-tight text-accent">
-            {fmtCurrency(withdrawMonthly)}
+            {fmtCurrency(dieWithZero ? strictMonthly : withdrawMonthly)}
             <span className="text-[13px] font-medium text-muted"> / month</span>
           </div>
-          <div className="mt-1 text-[12.5px] text-muted">At a {scenario.swr.toFixed(1)}% withdrawal rate</div>
+          <div className="mt-1 text-[12.5px] text-muted">
+            {dieWithZero
+              ? `Rises ${scenario.inflation}% a year to about ${fmtCurrency(strictMonthly * Math.pow(1 + scenario.inflation / 100, lifeYears - 1))}. Money becomes ₹0 at age ${expiryAge}, at ${scenario.expectedReturn}% return.`
+              : `At a ${scenario.swr.toFixed(1)}% withdrawal rate`}
+          </div>
+          <label className="mt-3 flex cursor-pointer items-center gap-2 text-[13px] text-foreground">
+            <input
+              type="checkbox"
+              checked={dieWithZero}
+              onChange={(e) => setDieWithZero(e.target.checked)}
+              className="h-4 w-4 accent-[var(--accent)]"
+            />
+            Die with zero (use it all by age {expiryAge})
+          </label>
         </div>
         <div className="rounded-[var(--radius-md)] border border-border bg-surface px-5 py-4 shadow-[var(--shadow-sm)]">
           <AmountField label="If I withdraw per month" value={requiredMonthly} onChange={setRequiredInput} />
@@ -439,7 +453,7 @@ function FireResults({
         </div>
       </div>
 
-      {(withdrawIsAggressive || lifetimeButSimulationDisagrees) && (
+      {((withdrawIsAggressive && !dieWithZero) || lifetimeButSimulationDisagrees) && (
         <div className="mt-3 rounded-lg bg-danger/10 px-3.5 py-2.5 text-[12.5px] text-danger">
           Caution: at {scenario.expectedReturn}% return and {scenario.inflation}% inflation
           {lifetimeButSimulationDisagrees && `, ${fmtCurrency(requiredMonthly)}/month runs out at age ${runOutAge}`}
